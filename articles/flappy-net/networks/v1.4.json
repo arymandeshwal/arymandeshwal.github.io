@@ -1,0 +1,13 @@
+{
+  "inputs": ["heightDiff", "speed", "distance", "nextDrop"],
+  "neurons": [
+    { "id": "noDrop", "act": "relu", "bias": 0.4, "in": { "nextDrop": -1 } },
+    { "id": "before", "act": "relu", "bias": -0.81, "in": { "distance": 1 } },
+    { "id": "leaving", "act": "relu", "bias": 0.44, "in": { "distance": -1 } },
+    { "id": "far", "act": "relu", "bias": -1.44, "in": { "distance": 1 } },
+    { "id": "rise", "act": "relu", "bias": -1.25, "in": { "nextDrop": -1 } },
+    { "id": "early", "act": "relu", "bias": 0.29, "in": { "speed": -0.1, "before": -20, "leaving": -20, "noDrop": -20 } },
+    { "id": "sink", "act": "relu", "bias": -0.12, "in": { "before": 2, "far": -20, "noDrop": -20 } },
+    { "id": "flap", "act": "linear", "bias": -0.365, "in": { "heightDiff": 1, "speed": 0.1, "early": 1, "sink": -1, "rise": 1 } }
+  ]
+}

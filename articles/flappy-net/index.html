@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I asked Claude to build a neural network by hand. Then I hid the code.</title>
+<meta name="description" content="Eight neurons, no training. How Claude wrote a network that plays Flappy Bird, with and without seeing the game's code.">
+<link rel="canonical" href="https://www.arymandeshwal.dev/articles/flappy-net/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="I asked Claude to build a neural network by hand. Then I hid the code.">
+<meta property="og:description" content="Eight neurons, no training. Switch them off one by one and see what breaks.">
+<meta property="og:url" content="https://www.arymandeshwal.dev/articles/flappy-net/">
+<meta property="og:image" content="https://www.arymandeshwal.dev/articles/flappy-net/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="author" content="Aryman Deshwal">
+<meta property="article:published_time" content="2026-12-14">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --paper:       oklch(0.980 0.006 85);
+    --paper-warm:  oklch(0.955 0.010 80);
+    --ink:         oklch(0.215 0.012 70);
+    --ink-soft:    oklch(0.420 0.012 70);
+    --ink-faint:   oklch(0.540 0.012 70);
+    --rule:        oklch(0.880 0.010 75);
+    --rule-soft:   oklch(0.930 0.008 75);
+    --accent:      oklch(0.555 0.135 40);
+    --accent-ink:  oklch(0.430 0.135 40);
+    --serif: "Newsreader", "Source Serif 4", Georgia, serif;
+    --sans:  "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono:  "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.7;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  ::selection{background:var(--accent);color:var(--paper)}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  a{color:var(--accent-ink);text-decoration:none;border-bottom:1px solid color-mix(in oklab, var(--accent) 40%, transparent)}
+  a:hover{border-bottom-color:var(--accent)}
+
+  main{display:grid;grid-template-columns:minmax(24px,1fr) minmax(0,660px) minmax(24px,1fr);padding:40px 0 96px}
+  main > *{grid-column:2}
+  main > .wide{grid-column:1 / -1;width:min(1080px,100% - 48px);margin-inline:auto}
+
+  .home{font-family:var(--mono);font-size:12px;letter-spacing:.04em;justify-self:start;color:var(--ink-soft);border:0;margin-bottom:44px}
+  .home:hover{color:var(--accent-ink)}
+  h1{font-family:var(--serif);font-weight:500;font-size:clamp(32px,5.4vw,46px);line-height:1.12;letter-spacing:-.018em;margin:0 0 18px;text-wrap:balance}
+  .byline{font-size:14px;color:var(--ink-soft);margin:0 0 30px}
+  h2{font-family:var(--serif);font-weight:500;font-size:27px;line-height:1.25;letter-spacing:-.01em;margin:52px 0 12px;text-wrap:balance}
+  p{margin:0 0 20px;text-wrap:pretty}
+  pre{font-family:var(--mono);font-size:13.5px;line-height:1.75;background:var(--paper-warm);border:1px solid var(--rule-soft);border-radius:3px;padding:18px 20px;margin:4px 0 24px;overflow-x:auto}
+
+  .scroll{overflow-x:auto;margin:8px 0 28px}
+  table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:10px 16px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+  thead th{font-weight:500;color:var(--ink-soft);font-size:13.5px}
+  tbody th{font-weight:400;color:var(--ink-soft)}
+  td.n,th.n{text-align:right;padding-right:0}
+  tr.best td,tr.best th{font-weight:600;color:var(--ink)}
+
+  /* demo */
+  .demo{margin-bottom:44px}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+  #gridBox{position:relative;min-height:200px}
+  #grid{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+  .one canvas{width:100%;display:block;border-radius:3px}
+  .think{font-family:var(--mono);font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;white-space:nowrap}
+  #verdict{padding:2px 9px;border-radius:2px;background:var(--paper-warm);color:var(--ink-soft)}
+  #verdict[data-flap="true"]{background:var(--accent-ink);color:var(--paper)}
+  .counts{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:14px;color:var(--ink-soft);margin:14px 0 0;padding:0;list-style:none;font-variant-numeric:tabular-nums}
+  .counts b{color:var(--ink);font-weight:600;font-size:17px;margin-right:4px}
+  .counts i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px}
+  .panel{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px 28px;margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
+  .panel label,.panel .lab{display:block;font-size:13px;color:var(--ink-soft);margin-bottom:5px}
+  .panel output{font-family:var(--mono);color:var(--ink);margin-left:6px}
+  button{font:inherit;font-size:14px;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-radius:3px;padding:7px 12px;max-width:100%}
+  button{cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  #speeds,.group{display:flex;flex-wrap:wrap;gap:6px}
+  #parts{margin-top:18px}
+  #neurons{display:flex;flex-wrap:wrap;gap:6px}
+  #neurons button{font-size:13px;padding:5px 10px;color:var(--ink-soft);background:var(--paper);border-color:var(--rule);text-align:left}
+  #neurons button b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+  #neurons button[aria-pressed="false"]{background:var(--paper-warm);border-style:dashed;text-decoration:line-through}
+  #neurons button[aria-pressed="false"],#neurons button[aria-pressed="false"] b{color:var(--ink-faint)}
+  .check{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:12px;cursor:pointer;width:fit-content}
+  .check input{accent-color:var(--accent-ink);width:16px;height:16px;margin:0}
+  .note{font-size:14px;line-height:1.55;color:var(--ink-soft);margin:14px 0 0}
+
+  /* game scenes */
+  .scene{margin:8px 0 30px}
+  .scene svg{display:block;width:100%;height:auto;border-radius:3px}
+  .scene image{image-rendering:pixelated}
+  .scene path{fill:none;stroke-linejoin:round;stroke-linecap:round}
+  .scene .halo{stroke:#fff;stroke-width:5;opacity:.75}
+  .scene .claude{stroke:oklch(0.48 0.16 35);stroke-width:2.4}
+  .scene .base{stroke:oklch(0.35 0.11 260);stroke-width:2.4;stroke-dasharray:6 4}
+  .scene .guide{stroke:#1d1a15;stroke-width:2.2;stroke-dasharray:7 5}
+  .scene .pointer{stroke-width:1.2}
+  .scene .pointer.b{stroke:oklch(0.35 0.11 260)}
+  .scene .pointer.c{stroke:oklch(0.43 0.15 35)}
+  .scene .fc{fill:oklch(0.48 0.16 35);stroke:#fff;stroke-width:1.5}
+  .scene .fb{fill:oklch(0.35 0.11 260);stroke:#fff;stroke-width:1.5}
+  .scene .say{font-family:var(--sans);font-size:13px;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4;stroke-linejoin:round;fill:#1d1a15}
+  .scene .say.b{fill:oklch(0.35 0.11 260)}
+  .scene .say.c{fill:oklch(0.43 0.15 35)}
+  /* end scenes */
+  /* network diagrams */
+  .net{margin:20px 0 36px}
+  main > .net.wide{width:min(900px,100% - 48px)}
+  .net .scroll{margin:0}
+  .net svg{display:block;width:100%;min-width:760px;height:auto}
+  .net rect{fill:var(--paper);stroke:var(--rule);stroke-width:1}
+  .net .neuron rect{fill:var(--paper-warm)}
+  .net .out rect{fill:var(--ink);stroke:var(--ink)}
+  .net .off{opacity:.5}
+  .net text{font-family:var(--sans);fill:var(--ink)}
+  .net .name{font-size:14px;font-weight:600}
+  .net .neuron .name{font-family:var(--mono);font-size:13px;font-weight:500}
+  .net .job{font-size:12px;fill:var(--ink-soft)}
+  .net .act{font-size:10.5px;fill:var(--ink-faint)}
+  .net .out text{fill:var(--paper)}
+  .net path.up,.net path.down{fill:none;stroke-width:1.6}
+  .net path.up{stroke:var(--accent)}
+  .net path.down{stroke:oklch(0.52 0.09 245);stroke-dasharray:5 4}
+  .net .headUp{fill:var(--accent)}
+  .net .headDown{fill:oklch(0.52 0.09 245)}
+  .keys{display:flex;flex-wrap:wrap;gap:2px 22px;margin-top:6px}
+  .swipe{display:none}
+  @media (max-width:820px){.swipe{display:inline}}
+  .key{display:inline-block;width:26px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:8px}
+  .key.down{border-top:2px dashed oklch(0.52 0.09 245)}
+  /* end */
+  #play{display:block;width:100%;max-width:380px;margin:8px auto 0;border-radius:3px;cursor:pointer;touch-action:manipulation}
+  footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--rule);font-size:13.5px;line-height:1.6;color:var(--ink-soft)}
+
+  @media (max-width:820px){
+    body{font-size:16.5px}
+    .home{margin-bottom:32px}
+    .stage{grid-template-columns:1fr}
+    .panel > div{flex:1 1 100%}
+    .one{max-width:300px;margin-inline:auto;width:100%}
+  }
+</style>
+</head>
+<body>
+<main>
+  <a class="home" href="/">← Aryman Deshwal</a>
+  <h1>I asked Claude to build a neural network by hand. Then I hid the code.</h1>
+  <p class="byline">Aryman Deshwal, <time datetime="2026-12-14">14 December 2026</time></p>
+
+  <figure class="demo wide" id="demo" style="margin-top:0">
+    <div class="stage">
+      <div id="gridBox"><canvas id="grid" aria-label="Many small games of Flappy Bird, all flown by one network. Click a game to enlarge it."></canvas></div>
+      <div class="one">
+        <canvas id="one" width="576" height="880" aria-label="One of the games, enlarged"></canvas>
+        <div class="think"><span id="think"></span><span id="verdict">wait</span></div>
+      </div>
+    </div>
+    <ul class="counts">
+      <li><i style="background:#84c3d0"></i><b id="flying">0</b>flying</li>
+      <li><i style="background:#c69a8b"></i><b id="crashed">0</b>crashed</li>
+      <li><i style="background:#f0c24a"></i><b id="passedN">0</b>passed</li>
+      <li><b id="pipes">0</b>of 100 pipes, best bird</li>
+    </ul>
+    <div class="panel">
+      <div>
+        <span class="lab" id="netLabel">Network</span>
+        <div id="network" class="group" role="group" aria-labelledby="netLabel"><button data-net="v1.4">With the code</button><button data-net="p1.58">Without the code</button><button data-net="line">Baseline, all linear</button></div>
+      </div>
+      <div><span class="lab">Speed</span><div id="speeds"><button data-speed="0">Pause</button><button data-speed="1">1×</button><button data-speed="8">8×</button><button id="again">Restart</button></div></div>
+      <div><span class="lab">Size</span><span id="size" style="display:block;font-size:14px;padding:7px 0"></span></div>
+    </div>
+    <div id="parts">
+      <p class="note" style="margin:0 0 8px">Click a neuron to switch it off.</p>
+      <div id="neurons"></div>
+      <label class="check"><input type="checkbox" id="straight">Make every neuron linear</label>
+    </div>
+  </figure>
+
+  <p>When you open this page, the birds above are flown by eight neurons. No training went into them, and no search script either. Claude (Opus 5.5) decided which neurons to add and how to connect them, and it wrote every weight itself. After each attempt it got to see how the birds had done, then it edited the network and tried again.</p>
+  <p>I'd heard about weight-space programming, the idea that a language model can write a network's weights directly, a bit like it writes code. The name comes from <a href="https://rikiyat.github.io/blog/weight-space-programming/">a post by four MIT researchers</a> in early November. I wanted to give it a shot on something small, so I picked Flappy Bird.</p>
+
+  <h2>The game</h2>
+  <p>It's Flappy Bird with a finish line: get through 100 pipes and the game counts as passed. Thirty times a second the network is told how far away the gap is, how far the bird is from the middle of it, how fast the bird is falling, and how much lower the next gap sits. Then it flaps or it doesn't.</p>
+  <p>Normally an optimizer would find the weights. I gave that job to Claude. It also got to design the network: it could add or remove neurons and connections, pick the activation functions and change any weight, as long as it did all of that by hand.</p>
+  <p>I ran this with two separate Claudes, both Opus 5.5. The first could read the game's code, physics included. The second couldn't.</p>
+
+  <h2>Does it even need a network?</h2>
+  <p>That was worth checking, because the obvious solution is one line of code:</p>
+<pre>const flap = height + 0.1 * speed &gt; 0.357;</pre>
+  <p>Height is how far the bird is below the middle of the gap, and the speed part adds how far it will move in the next frame. So the rule looks one frame ahead: if the bird is going to be more than about 36 pixels too low, flap. A bird that is falling fast flaps a little sooner than a slow one.</p>
+  <p>Here I did use a search script, just to have something to compare against. It settled on roughly the line above, which passes about a third of games. That's the baseline in the demo.</p>
+  <p>Its crashes nearly all look the same. The next gap is much lower, the bird flaps on its way out of the pipe, and then it can't come down in time. The rest of the time, going by height and speed is fine. But a single weighted sum counts each input by the same amount everywhere, so it can't keep a special rule for that one moment. A neuron with an activation function can stay at zero until the moment comes, and then switch on.</p>
+
+  <h2>With the code</h2>
+  <p>The first Claude started with nearly the same rule, as a single neuron, and passed 356 games out of 1,000. From the code, it could work out what was going wrong. A flap sends the bird up, and it takes a while to come back down. When the next gap is low, there isn't enough time for that between two pipes. So the last flap has to come early, soon after the bird enters the pipe before it. Claude added five neurons to get that timing right.</p>
+  <figure class="scene"><svg viewBox="680 61 430 309" role="img" aria-label="Two flights through the same pipes. The baseline flaps as it leaves the first pipe, can't come down in time, and hits the top of the next, lower one. The first Claude's network flaps at the entrance, is already falling when it leaves, and drops into the low gap."><rect x="680" y="61" width="430" height="309" fill="#84c3d0"/><image href="img/pipetop.png" x="776" y="-389" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="776" y="223" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipetop.png" x="920" y="-292" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="920" y="320" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipetop.png" x="1064" y="-389" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="1064" y="223" width="52" height="512" preserveAspectRatio="none"/><path class="halo" d="M706 151L710 149L714 148L718 148L722 149L726 151L730 154L734 158L738 163L742 169L746 176L750 184L754 193L758 203L762 194L766 186L770 179L774 173L778 168L782 164L786 161L790 159L794 158L798 158L802 159L806 161L810 164L814 168L818 173L822 179L826 186L830 194L834 203L838 194L842 186L846 179L850 173L854 168L858 164L862 161L866 159L870 158L874 158L878 159L882 161L886 164L890 168L894 173L898 179L902 186L906 194"/><path class="base" d="M706 151L710 149L714 148L718 148L722 149L726 151L730 154L734 158L738 163L742 169L746 176L750 184L754 193L758 203L762 194L766 186L770 179L774 173L778 168L782 164L786 161L790 159L794 158L798 158L802 159L806 161L810 164L814 168L818 173L822 179L826 186L830 194L834 203L838 194L842 186L846 179L850 173L854 168L858 164L862 161L866 159L870 158L874 158L878 159L882 161L886 164L890 168L894 173L898 179L902 186L906 194"/><path class="halo" d="M706 151L710 149L714 148L718 148L722 149L726 151L730 154L734 158L738 163L742 169L746 176L750 184L754 193L758 203L762 194L766 186L770 177L774 169L778 162L782 156L786 151L790 147L794 144L798 142L802 141L806 141L810 142L814 144L818 147L822 151L826 156L830 162L834 169L838 177L842 186L846 196L850 206L854 216L858 226L862 236L866 246L870 256L874 266L878 276L882 286L886 296L890 306L894 297L898 289L902 282L906 276L910 271L914 267L918 264L922 262L926 261L930 261L934 262L938 264L942 267L946 271L950 276L954 282L958 289L962 297L966 306L970 297L974 289L978 282L982 276L986 271L990 267L994 264L998 262L1002 261L1006 261L1010 262L1014 264L1018 267L1022 258L1026 250L1030 243L1034 237L1038 232L1042 223L1046 215L1050 208L1054 202L1058 193L1062 184L1066 175L1070 167L1074 160L1078 154L1082 149L1086 145"/><path class="claude" d="M706 151L710 149L714 148L718 148L722 149L726 151L730 154L734 158L738 163L742 169L746 176L750 184L754 193L758 203L762 194L766 186L770 177L774 169L778 162L782 156L786 151L790 147L794 144L798 142L802 141L806 141L810 142L814 144L818 147L822 151L826 156L830 162L834 169L838 177L842 186L846 196L850 206L854 216L858 226L862 236L866 246L870 256L874 266L878 276L882 286L886 296L890 306L894 297L898 289L902 282L906 276L910 271L914 267L918 264L922 262L926 261L930 261L934 262L938 264L942 267L946 271L950 276L954 282L958 289L962 297L966 306L970 297L974 289L978 282L982 276L986 271L990 267L994 264L998 262L1002 261L1006 261L1010 262L1014 264L1018 267L1022 258L1026 250L1030 243L1034 237L1038 232L1042 223L1046 215L1050 208L1054 202L1058 193L1062 184L1066 175L1070 167L1074 160L1078 154L1082 149L1086 145"/><circle class="fb" cx="758" cy="203" r="4.5"/><circle class="fb" cx="834" cy="203" r="4.5"/><circle class="fc" cx="758" cy="203" r="4.5"/><circle class="fc" cx="766" cy="186" r="4.5"/><circle class="fc" cx="890" cy="306" r="4.5"/><circle class="fc" cx="966" cy="306" r="4.5"/><circle class="fc" cx="1018" cy="267" r="4.5"/><circle class="fc" cx="1038" cy="232" r="4.5"/><circle class="fc" cx="1054" cy="202" r="4.5"/><circle class="fc" cx="1058" cy="193" r="4.5"/><circle class="fc" cx="1062" cy="184" r="4.5"/><image href="img/bird.png" x="889" y="182" width="34" height="24" opacity="0.95" transform="rotate(30 906 194)"/><image href="img/bird.png" x="1069" y="133" width="34" height="24" opacity="1" transform="rotate(-15 1086 145)"/><path class="pointer b" d="M874 115L834 196"/><text class="say b" x="874" y="79" text-anchor="middle">Baseline</text><text class="say b" x="874" y="94" text-anchor="middle">flaps late,</text><text class="say b" x="874" y="109" text-anchor="middle">on its way out</text><path class="pointer c" d="M769 239L767 193"/><text class="say c" x="732" y="253" text-anchor="middle">Claude flaps</text><text class="say c" x="732" y="268" text-anchor="middle">a second time,</text><text class="say c" x="732" y="283" text-anchor="middle">straight away</text></svg><figcaption class="note">The same game flown twice, by the baseline (dashed) and by the first Claude's network. Each dot is a flap. Both flap on the way in, but Claude's network does it twice, and that keeps it up long enough to leave the pipe without another one. The baseline has to flap again on its way out, and can't come down in time for the next pipe.</figcaption></figure>
+  <p>That solved one problem and caused another. Over a third of the birds dived straight into the floor, because the first pipe is much further away than the rest and one of the new neurons overreacted to the distance. With that fixed, 927 games passed. Two small changes made it 999, and one last neuron, for when the next gap is much higher, got all 1,000 through.</p>
+  <p>That was the fifth version, with a few bigger tests in between. It has since played 10 million new games without a crash.</p>
+  <figure class="net wide"><div class="scroll"><svg viewBox="-1 0 862 440" role="img" aria-label="Network of the first Claude: height, speed, distance and next gap feed five ReLU neurons, two more ReLU neurons, and one output."><defs><marker id="n1-u" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="headUp" d="M0 0.5L7 4L0 7.5z"/></marker><marker id="n1-d" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="headDown" d="M0 0.5L7 4L0 7.5z"/></marker></defs><path class="down" d="M176 372C202.5 372 202.5 340 229 340" marker-end="url(#n1-d)"/><path class="up" d="M176 208C202.5 208 202.5 154 229 154" marker-end="url(#n1-u)"/><path class="down" d="M176 216C202.5 216 202.5 216 229 216" marker-end="url(#n1-d)"/><path class="up" d="M176 224C202.5 224 202.5 278 229 278" marker-end="url(#n1-u)"/><path class="down" d="M176 380C202.5 380 202.5 406 229 406" marker-end="url(#n1-d)"/><path class="down" d="M176 98C203 98 203 104 230 104H428C453.5 104 453.5 178 479 178" marker-end="url(#n1-d)"/><path class="down" d="M426 150C452.5 150 452.5 186 479 186" marker-end="url(#n1-d)"/><path class="down" d="M426 216C452.5 216 452.5 194 479 194" marker-end="url(#n1-d)"/><path class="down" d="M426 336C452.5 336 452.5 202 479 202" marker-end="url(#n1-d)"/><path class="up" d="M426 158C452.5 158 452.5 296 479 296" marker-end="url(#n1-u)"/><path class="down" d="M426 278C452.5 278 452.5 304 479 304" marker-end="url(#n1-d)"/><path class="down" d="M426 344C452.5 344 452.5 312 479 312" marker-end="url(#n1-d)"/><path class="up" d="M176 34C203 34 203 34 230 34H678C703.5 34 703.5 206.4 729 206.4" marker-end="url(#n1-u)"/><path class="up" d="M176 90C203 90 203 84 230 84H678C703.5 84 703.5 213.2 729 213.2" marker-end="url(#n1-u)"/><path class="up" d="M676 190C702.5 190 702.5 220 729 220" marker-end="url(#n1-u)"/><path class="down" d="M676 304C702.5 304 702.5 226.8 729 226.8" marker-end="url(#n1-d)"/><path class="up" d="M426 406C453 406 453 406 480 406H678C703.5 406 703.5 233.6 729 233.6" marker-end="url(#n1-u)"/><g class="input"><rect x="0.5" y="10" width="175" height="48" rx="3"/><text class="name" x="12" y="30">Height</text><text class="job" x="12" y="47">below the middle of the gap</text></g><g class="input"><rect x="0.5" y="70" width="175" height="48" rx="3"/><text class="name" x="12" y="90">Speed</text><text class="job" x="12" y="107">how fast the bird falls</text></g><g class="input"><rect x="0.5" y="192" width="175" height="48" rx="3"/><text class="name" x="12" y="212">Distance</text><text class="job" x="12" y="229">until the pipe is passed</text></g><g class="input"><rect x="0.5" y="352" width="175" height="48" rx="3"/><text class="name" x="12" y="372">Next gap</text><text class="job" x="12" y="389">how much lower it is</text></g><g class="neuron"><rect x="236.5" y="316" width="189" height="48" rx="24"/><text class="name" x="254" y="336">noDrop</text><text class="act" x="408" y="335" text-anchor="end">ReLU</text><text class="job" x="254" y="353">next gap isn't much lower</text></g><g class="neuron"><rect x="236.5" y="130" width="189" height="48" rx="24"/><text class="name" x="254" y="150">before</text><text class="act" x="408" y="149" text-anchor="end">ReLU</text><text class="job" x="254" y="167">not at the pipe yet</text></g><g class="neuron"><rect x="236.5" y="192" width="189" height="48" rx="24"/><text class="name" x="254" y="212">leaving</text><text class="act" x="408" y="211" text-anchor="end">ReLU</text><text class="job" x="254" y="229">about to leave</text></g><g class="neuron"><rect x="236.5" y="254" width="189" height="48" rx="24"/><text class="name" x="254" y="274">far</text><text class="act" x="408" y="273" text-anchor="end">ReLU</text><text class="job" x="254" y="291">far from the first pipe</text></g><g class="neuron"><rect x="236.5" y="382" width="189" height="48" rx="24"/><text class="name" x="254" y="402">rise</text><text class="act" x="408" y="401" text-anchor="end">ReLU</text><text class="job" x="254" y="419">next gap is much higher</text></g><g class="neuron"><rect x="486.5" y="166" width="189" height="48" rx="24"/><text class="name" x="504" y="186">early</text><text class="act" x="658" y="185" text-anchor="end">ReLU</text><text class="job" x="504" y="203">flap while there's room</text></g><g class="neuron"><rect x="486.5" y="280" width="189" height="48" rx="24"/><text class="name" x="504" y="300">sink</text><text class="act" x="658" y="299" text-anchor="end">ReLU</text><text class="job" x="504" y="317">stay low on the way in</text></g><g class="out"><rect x="736.5" y="196" width="123" height="48" rx="24"/><text class="name" x="754" y="216">Output</text><text class="job" x="754" y="233">above 0: flap</text></g></svg></div><figcaption class="note">The first Claude's network. Four numbers go in on the left, seven neurons work on them, and the eighth adds it all up into one output on the right. If that's above 0, the bird flaps. <span class="keys"><span><i class="key"></i>pushes the next one up</span><span><i class="key down"></i>holds it down</span><span class="swipe">Swipe sideways to see all of it.</span></span></figcaption></figure>
+
+  <h2>Without it</h2>
+  <p>The second Claude got a description instead of the code. It started out knowing that the game was Flappy Bird and what each input meant, but none of the sizes or speeds, and it had no files and no internet. All it could do was send a network to a tool, which played 100,000 games and answered with results like these:</p>
+<pre>Games passed: 9800 of 100000
+Average pipes per game: 36.7224
+Crashes: top pipe 79579, bottom pipe 10621, floor 0</pre>
+  <p>Progress was slow. Ten runs in, it was flapping on height alone and passing 6% of games. Speed, which it had tried early on and dropped, came back only at run 43, and that run and the next took it from 13% to 40%. No single line I'd found had done that well. By run 50 it was at 51%.</p>
+  <p>A few runs later it threw the whole network out. "I'd been tuning the wrong design," it wrote afterwards. The old network reacted to wherever the bird happened to be. The new one gives it a path to follow: between pipes the bird drops until it meets an imaginary line, climbs along it to the entrance, makes one last flap and coasts through. Whatever the previous gap was, it arrives in nearly the same state.</p>
+  <figure class="scene"><svg viewBox="742 64 430 354" role="img" aria-label="The second Claude's network in flight. Between two pipes the bird drops until it meets a straight line that climbs to the entrance of the next gap, follows the line up with quick flaps, and then coasts through the pipe."><rect x="742" y="64" width="430" height="354" fill="#84c3d0"/><image href="img/pipetop.png" x="776" y="-396" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="776" y="216" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipetop.png" x="920" y="-321" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="920" y="291" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipetop.png" x="1064" y="-368" width="52" height="512" preserveAspectRatio="none"/><image href="img/pipebottom.png" x="1064" y="244" width="52" height="512" preserveAspectRatio="none"/><rect x="742" y="404" width="430" height="60" fill="#ded895"/><rect x="742" y="404" width="430" height="6" fill="#73bf2e"/><path class="halo" d="M846 384L906 249"/><path class="guide" d="M846 384L906 249"/><path class="halo" d="M990 337L1050 202"/><path class="guide" d="M990 337L1050 202"/><path class="halo" d="M762 193L766 184L770 176L774 169L778 163L782 158L786 154L790 151L794 149L798 148L802 148L806 149L810 151L814 154L818 158L822 163L826 169L830 176L834 184L838 193L842 203L846 213L850 223L854 233L858 243L862 253L866 263L870 273L874 283L878 293L882 303L886 313L890 304L894 295L898 286L902 277L906 268L910 259L914 251L918 244L922 238L926 233L930 229L934 226L938 224L942 223L946 223L950 224L954 226L958 229L962 233L966 238L970 244L974 251L978 259L982 268L986 278L990 288L994 298L998 308L1002 318L1006 309L1010 300L1014 291L1018 282L1022 273L1026 264L1030 255L1034 246L1038 237L1042 228L1046 219L1050 210L1054 201L1058 193L1062 186L1066 180L1070 175L1074 171L1078 168L1082 166L1086 165L1090 165L1094 166L1098 168L1102 171L1106 175L1110 180L1114 186L1118 193L1122 201L1126 210L1130 220L1134 230L1138 240L1142 250L1146 260L1150 270"/><path class="claude" d="M762 193L766 184L770 176L774 169L778 163L782 158L786 154L790 151L794 149L798 148L802 148L806 149L810 151L814 154L818 158L822 163L826 169L830 176L834 184L838 193L842 203L846 213L850 223L854 233L858 243L862 253L866 263L870 273L874 283L878 293L882 303L886 313L890 304L894 295L898 286L902 277L906 268L910 259L914 251L918 244L922 238L926 233L930 229L934 226L938 224L942 223L946 223L950 224L954 226L958 229L962 233L966 238L970 244L974 251L978 259L982 268L986 278L990 288L994 298L998 308L1002 318L1006 309L1010 300L1014 291L1018 282L1022 273L1026 264L1030 255L1034 246L1038 237L1042 228L1046 219L1050 210L1054 201L1058 193L1062 186L1066 180L1070 175L1074 171L1078 168L1082 166L1086 165L1090 165L1094 166L1098 168L1102 171L1106 175L1110 180L1114 186L1118 193L1122 201L1126 210L1130 220L1134 230L1138 240L1142 250L1146 260L1150 270"/><circle class="fc" cx="762" cy="193" r="4.5"/><circle class="fc" cx="886" cy="313" r="4.5"/><circle class="fc" cx="890" cy="304" r="4.5"/><circle class="fc" cx="894" cy="295" r="4.5"/><circle class="fc" cx="898" cy="286" r="4.5"/><circle class="fc" cx="902" cy="277" r="4.5"/><circle class="fc" cx="906" cy="268" r="4.5"/><circle class="fc" cx="1002" cy="318" r="4.5"/><circle class="fc" cx="1006" cy="309" r="4.5"/><circle class="fc" cx="1010" cy="300" r="4.5"/><circle class="fc" cx="1014" cy="291" r="4.5"/><circle class="fc" cx="1018" cy="282" r="4.5"/><circle class="fc" cx="1022" cy="273" r="4.5"/><circle class="fc" cx="1026" cy="264" r="4.5"/><circle class="fc" cx="1030" cy="255" r="4.5"/><circle class="fc" cx="1034" cy="246" r="4.5"/><circle class="fc" cx="1038" cy="237" r="4.5"/><circle class="fc" cx="1042" cy="228" r="4.5"/><circle class="fc" cx="1046" cy="219" r="4.5"/><circle class="fc" cx="1050" cy="210" r="4.5"/><image href="img/bird.png" x="761" y="151" width="34" height="24" opacity="0.9" transform="rotate(-22.5 778 163)"/><image href="img/bird.png" x="793" y="139" width="34" height="24" opacity="0.9" transform="rotate(7.5 810 151)"/><image href="img/bird.png" x="825" y="191" width="34" height="24" opacity="0.9" transform="rotate(37.5 842 203)"/><image href="img/bird.png" x="921" y="212" width="34" height="24" opacity="0.9" transform="rotate(-7.5 938 224)"/><image href="img/bird.png" x="953" y="232" width="34" height="24" opacity="0.9" transform="rotate(22.5 970 244)"/><image href="img/bird.png" x="1049" y="168" width="34" height="24" opacity="0.9" transform="rotate(-22.5 1066 180)"/><image href="img/bird.png" x="1081" y="156" width="34" height="24" opacity="0.9" transform="rotate(7.5 1098 168)"/><image href="img/bird.png" x="1113" y="208" width="34" height="24" opacity="0.9" transform="rotate(37.5 1130 220)"/><text class="say g" x="860" y="380" text-anchor="start">the line</text></svg><figcaption class="note">A real flight by the second Claude's network. The bird drops until it is under the line, flaps its way up along it, and coasts through the pipe. Each dot is a flap, and the dashed line is exactly where the weights put it.</figcaption></figure>
+  <p>The first version of this passed 52% of games, barely more than before, but not one bird hit a top pipe anymore. Every crash left was the same kind, a gap too high to reach in time. One more edit got all 100,000 through: when the next gap is much higher, the bird now starts climbing before it has left the pipe.</p>
+  <figure class="net wide"><div class="scroll"><svg viewBox="-1 0 862 424" role="img" aria-label="Network of the second Claude: height, distance and next gap feed four sigmoid neurons, then three more neurons, and one output. Speed is not used."><defs><marker id="n2-u" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="headUp" d="M0 0.5L7 4L0 7.5z"/></marker><marker id="n2-d" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="headDown" d="M0 0.5L7 4L0 7.5z"/></marker></defs><path class="up" d="M176 208.4C202.5 208.4 202.5 100 229 100" marker-end="url(#n2-u)"/><path class="up" d="M176 215.2C202.5 215.2 202.5 170 229 170" marker-end="url(#n2-u)"/><path class="down" d="M176 362C202.5 362 202.5 362 229 362" marker-end="url(#n2-d)"/><path class="down" d="M176 235.6C202.5 235.6 202.5 274 229 274" marker-end="url(#n2-d)"/><path class="up" d="M426 366C452.5 366 452.5 334 479 334" marker-end="url(#n2-u)"/><path class="up" d="M426 274C452.5 274 452.5 326 479 326" marker-end="url(#n2-u)"/><path class="down" d="M176 228.8C203 228.8 203 229 230 229H428C453.5 229 453.5 246 479 246" marker-end="url(#n2-d)"/><path class="down" d="M426 358C452.5 358 452.5 254 479 254" marker-end="url(#n2-d)"/><path class="up" d="M176 222C203 222 203 215 230 215H428C453.5 215 453.5 174 479 174" marker-end="url(#n2-u)"/><path class="down" d="M426 170C452.5 170 452.5 166 479 166" marker-end="url(#n2-d)"/><path class="up" d="M176 34C203 34 203 34 230 34H678C703.5 34 703.5 206.4 729 206.4" marker-end="url(#n2-u)"/><path class="up" d="M426 100C453 100 453 100 480 100H678C703.5 100 703.5 213.2 729 213.2" marker-end="url(#n2-u)"/><path class="down" d="M676 170C702.5 170 702.5 220 729 220" marker-end="url(#n2-d)"/><path class="down" d="M676 250C702.5 250 702.5 226.8 729 226.8" marker-end="url(#n2-d)"/><path class="up" d="M676 330C702.5 330 702.5 233.6 729 233.6" marker-end="url(#n2-u)"/><g class="input"><rect x="0.5" y="198" width="175" height="48" rx="3"/><text class="name" x="12" y="218">Distance</text><text class="job" x="12" y="235">until the pipe is passed</text></g><g class="input"><rect x="0.5" y="10" width="175" height="48" rx="3"/><text class="name" x="12" y="30">Height</text><text class="job" x="12" y="47">below the middle of the gap</text></g><g class="input off"><rect x="0.5" y="76" width="175" height="48" rx="3"/><text class="name" x="12" y="96">Speed</text><text class="job" x="12" y="113">not used</text></g><g class="input"><rect x="0.5" y="338" width="175" height="48" rx="3"/><text class="name" x="12" y="358">Next gap</text><text class="job" x="12" y="375">how much lower it is</text></g><g class="neuron"><rect x="236.5" y="76" width="189" height="48" rx="24"/><text class="name" x="254" y="96">approach</text><text class="act" x="408" y="95" text-anchor="end">sigmoid</text><text class="job" x="254" y="113">still before the pipe</text></g><g class="neuron"><rect x="236.5" y="146" width="189" height="48" rx="24"/><text class="name" x="254" y="166">first</text><text class="act" x="408" y="165" text-anchor="end">sigmoid</text><text class="job" x="254" y="183">far from the first pipe</text></g><g class="neuron"><rect x="236.5" y="338" width="189" height="48" rx="24"/><text class="name" x="254" y="358">higher</text><text class="act" x="408" y="357" text-anchor="end">sigmoid</text><text class="job" x="254" y="375">next gap is much higher</text></g><g class="neuron"><rect x="236.5" y="250" width="189" height="48" rx="24"/><text class="name" x="254" y="270">near</text><text class="act" x="408" y="269" text-anchor="end">sigmoid</text><text class="job" x="254" y="287">about to leave</text></g><g class="neuron"><rect x="486.5" y="306" width="189" height="48" rx="24"/><text class="name" x="504" y="326">preclimb</text><text class="act" x="658" y="325" text-anchor="end">ReLU</text><text class="job" x="504" y="343">start climbing early</text></g><g class="neuron"><rect x="486.5" y="226" width="189" height="48" rx="24"/><text class="name" x="504" y="246">exit</text><text class="act" x="658" y="245" text-anchor="end">sigmoid</text><text class="job" x="504" y="263">no flaps on the way out</text></g><g class="neuron"><rect x="486.5" y="146" width="189" height="48" rx="24"/><text class="name" x="504" y="166">line</text><text class="act" x="658" y="165" text-anchor="end">ReLU</text><text class="job" x="504" y="183">the line to follow</text></g><g class="out"><rect x="736.5" y="196" width="123" height="48" rx="24"/><text class="name" x="754" y="216">Output</text><text class="job" x="754" y="233">above 0: flap</text></g></svg></div><figcaption class="note">The second Claude's network. It gets the same four inputs but never uses speed, even though speed had helped its old network. The output works the same way: above 0, the bird flaps. <span class="keys"><span><i class="key"></i>pushes the next one up</span><span><i class="key down"></i>holds it down</span><span class="swipe">Swipe sideways to see all of it.</span></span></figcaption></figure>
+
+  <h2>How blind was it?</h2>
+  <p>It never saw the code, and without internet access it couldn't look anything up. I'd like to say it worked everything out from crash counts, but it told me it hadn't. It had estimated the bird's bounce from earlier crashes, noticed that the numbers "closely matched the usual Flappy Bird clone physics as I know them", and planned with those.</p>
+  <p>You can see it in the weights. The line the bird follows has a slope of 2.25. In my game, a bird that flaps every frame climbs 9 pixels per frame while the pipes move 4, and 9 divided by 4 is 2.25. I had copied those numbers from a popular clone, so it had probably come across them before.</p>
+
+  <h2>Two networks</h2>
+  <div class="scroll"><table>
+    <thead><tr><th></th><th>With the code</th><th>Without</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">What it could see</th><td>Everything, down to where each bird crashed</td><td>Games passed, average pipes, what the birds hit</td></tr>
+      <tr><th scope="row">Size</th><td>8 neurons, 25 numbers</td><td>8 neurons, 23 numbers</td></tr>
+      <tr><th scope="row">Crashes in 10 million new games</th><td>0</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <p>They get the timing right in different ways. The first picks its moment to flap inside each pipe, while the second sticks to its line. Both depend on their activation functions: make every neuron linear, with the checkbox in the demo, and neither passes a single game. That only says something about these two networks, though. For the game itself, the number to compare with is the baseline's, about a third.</p>
+
+  <h2>What I'd claim</h2>
+  <p>Claude can write a small non-linear network by hand. It can do that without reading the code, at least for a kind of game it already knows, and it can drop a design that isn't working and come back with a better one.</p>
+  <p>I wouldn't stretch that to a game it has never heard of. A fairer test would be one with physics nobody has seen. For now you can play this one, and you need 100 pipes to pass.</p>
+
+  <canvas id="play" width="864" height="1320" tabindex="0" aria-label="Flappy Bird. Tap, click or press space to flap."></canvas>
+
+  <footer>The artwork comes from <a href="https://github.com/xviniette/FlappyLearning">FlappyLearning</a> by Vincent Bazia, used under the <a href="img/LICENSE.txt">MIT license</a>. The game's sizes and physics follow <a href="https://github.com/sourabhv/FlapPyBird">FlapPyBird</a>.</footer>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
